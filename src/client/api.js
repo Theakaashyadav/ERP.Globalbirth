@@ -94,4 +94,5 @@ export const AttendanceApi = {
   ,getSalarySlips: employeeId => request("getSalarySlips", { employeeId })
   ,getSalarySlipWorkspace: (employeeId, month, year) => request("getSalarySlipWorkspace", { employeeId, month, year })
   ,saveSalarySlip: (slipId, values, removedFields, details = {}) => request("saveSalarySlip", { slipId, values, removedFields, ...details })
+  ,deleteSalarySlip: (slipId, employeeId) => request("deleteSalarySlip", { slipId, employeeId })
 };

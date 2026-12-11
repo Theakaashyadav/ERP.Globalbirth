@@ -103,4 +103,15 @@ async function saveSalarySlip(payload = {}) {
   return { success: true, message: "Salary slip and employee details saved successfully.", data: serialize(item) };
 }
 
-module.exports = { getSalarySlips, getSalarySlipWorkspace, saveSalarySlip };
+async function deleteSalarySlip(payload = {}) {
+  const employeeId = typeof payload.employeeId === "string" ? payload.employeeId.trim() : "";
+  const slipId = typeof payload.slipId === "string" ? payload.slipId.trim() : "";
+  if (!employeeId || /[\u0000-\u001f\u007f]/.test(employeeId)) return { success: false, message: "Select a valid employee before deleting a salary slip." };
+  if (!/^[a-f\d]{24}$/i.test(slipId)) return { success: false, message: "Select a valid saved salary slip to delete." };
+  await connectDatabase();
+  const result = await SalarySlip.deleteOne({ _id: slipId, ...employeeFilter(employeeId) });
+  if (!result.deletedCount) return { success: false, message: "Saved salary slip was not found for the selected employee." };
+  return { success: true, message: "Salary slip deleted successfully." };
+}
+
+module.exports = { getSalarySlips, getSalarySlipWorkspace, saveSalarySlip, deleteSalarySlip };

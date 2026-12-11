@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { FileText, Plus, Printer, RotateCcw, Save, Search, X } from "lucide-react";
+import { FileText, Plus, Printer, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import PageHeader from "../../components/PageHeader.jsx";
 import { AttendanceApi } from "../../api.js";
 import { useToast } from "../../components/Toast.jsx";
@@ -26,6 +26,8 @@ export default function SalarySlip() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
+  const busy = saving || Boolean(deletingId);
   const editorRef = useRef(null);
   const toast = useToast();
   const selectedEmployee = employees.find(item => item.employeeId === employeeId);
@@ -79,7 +81,7 @@ export default function SalarySlip() {
   }, [dirty]);
 
   function changeSelection(action) {
-    if (saving || (dirty && !window.confirm("Discard unsaved salary-slip changes?"))) return;
+    if (busy || (dirty && !window.confirm("Discard unsaved salary-slip changes?"))) return;
     setDirty(false); setEditorOpen(false); setWorkspace(null); action();
   }
   function update(key, value) { setDirty(true); setForm(current => ({ ...current, [key]: value })); }
@@ -90,7 +92,7 @@ export default function SalarySlip() {
   }
 
   async function saveSlip({ print = false } = {}) {
-    if (!editorRef.current?.reportValidity() || saving) return;
+    if (busy || !editorRef.current?.reportValidity()) return;
     setSaving(true);
     try {
       const result = await AttendanceApi.saveSalarySlip(editingId, form, removedFields, {
@@ -108,6 +110,28 @@ export default function SalarySlip() {
       }
     } catch (failure) { toast.error(failure.message || "Salary slip could not be saved."); }
     finally { setSaving(false); }
+  }
+
+  async function deleteSlip(item) {
+    if (busy || !item) return;
+    const deletingCurrent = item.id === editingId || item.id === workspace?.slip?.id;
+    const periodLabel = item.month ? `${months[item.month - 1]} ${item.year}` : item.values?.monthYear || "Unknown month";
+    const unsavedWarning = deletingCurrent && dirty ? "\n\nUnsaved changes to this slip will also be discarded." : "";
+    if (!window.confirm(`Delete salary slip ${item.slipNumber} for ${selectedEmployee.fullName} (${employeeId}), ${periodLabel}?\n\nThis cannot be undone.${unsavedWarning}`)) return;
+    setDeletingId(item.id);
+    try {
+      const result = await AttendanceApi.deleteSalarySlip(item.id, employeeId);
+      if (!result.success) throw new Error(result.message);
+      setWorkspace(current => ({ ...current, history: current.history.filter(slip => slip.id !== item.id),
+        slip: current.slip?.id === item.id ? null : current.slip }));
+      if (deletingCurrent) {
+        setEditorOpen(false); setEditingId(""); setDirty(false);
+        setForm(emptyForm()); setRemovedFields([]); setCustomDeductions([]);
+        setReload(current => current + 1);
+      }
+      toast.success(result.message || "Salary slip deleted successfully.");
+    } catch (failure) { toast.error(failure.message || "Salary slip could not be deleted."); }
+    finally { setDeletingId(""); }
   }
 
   function renderFields(fields, numeric = false) {
@@ -132,7 +156,7 @@ export default function SalarySlip() {
       <section className="panel salarySelectionPanel">
         <div className="salarySectionTitle"><span>1</span><div><h2>Select employee</h2><p>Search the employee list by name, code, phone or department.</p></div></div>
         <div className="field salaryEmployeeSearch"><label htmlFor="salary-employee-search"><Search size={16}/> Search employees</label><input id="salary-employee-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name, employee code, phone or department" /></div>
-        {loadingEmployees ? <p role="status">Loading employees...</p> : employeeError ? <div role="alert" className="salaryLoadError">{employeeError}<button className="btn" onClick={loadEmployees}>Retry</button></div> : <div className="salaryEmployeeList" aria-label="Employee list">{filteredEmployees.length ? filteredEmployees.map(employee => <button type="button" key={employee.employeeId} disabled={saving} className={`salaryEmployeeOption${employeeId === employee.employeeId ? " selected" : ""}`} aria-pressed={employeeId === employee.employeeId} onClick={() => employeeId !== employee.employeeId && changeSelection(() => setEmployeeId(employee.employeeId))}>
+        {loadingEmployees ? <p role="status">Loading employees...</p> : employeeError ? <div role="alert" className="salaryLoadError">{employeeError}<button className="btn" onClick={loadEmployees}>Retry</button></div> : <div className="salaryEmployeeList" aria-label="Employee list">{filteredEmployees.length ? filteredEmployees.map(employee => <button type="button" key={employee.employeeId} disabled={busy} className={`salaryEmployeeOption${employeeId === employee.employeeId ? " selected" : ""}`} aria-pressed={employeeId === employee.employeeId} onClick={() => employeeId !== employee.employeeId && changeSelection(() => setEmployeeId(employee.employeeId))}>
           <b>{employee.fullName}</b><small>{employee.employeeId} · {employee.department || "No department"}</small>
         </button>) : <p>No employees match your search.</p>}</div>}
       </section>
@@ -140,18 +164,18 @@ export default function SalarySlip() {
       {selectedEmployee && <section className="panel salarySelectionPanel">
         <div className="salarySectionTitle"><span>2</span><div><h2>{selectedEmployee.fullName}</h2><p>{selectedEmployee.employeeId} · Choose the salary month and year.</p></div></div>
         <div className="salaryPeriodFields">
-          <div className="field"><label htmlFor="salary-month">Month</label><select id="salary-month" disabled={saving} value={month} onChange={event => changeSelection(() => setMonth(Number(event.target.value)))}>{months.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select></div>
-          <div className="field"><label htmlFor="salary-year">Year</label><input id="salary-year" type="number" min="1900" max="9999" step="1" disabled={saving} value={year} onChange={event => changeSelection(() => setYear(event.target.value))} /></div>
-          <button className="btn" type="button" disabled={saving || loading || !validYear} onClick={() => changeSelection(() => setReload(current => current + 1))}><RotateCcw size={16}/> Reload</button>
+          <div className="field"><label htmlFor="salary-month">Month</label><select id="salary-month" disabled={busy} value={month} onChange={event => changeSelection(() => setMonth(Number(event.target.value)))}>{months.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select></div>
+          <div className="field"><label htmlFor="salary-year">Year</label><input id="salary-year" type="number" min="1900" max="9999" step="1" disabled={busy} value={year} onChange={event => changeSelection(() => setYear(event.target.value))} /></div>
+          <button className="btn" type="button" disabled={busy || loading || !validYear} onClick={() => changeSelection(() => setReload(current => current + 1))}><RotateCcw size={16}/> Reload</button>
         </div>
         {!validYear && <p role="alert">Enter a four-digit year from 1900 to 9999.</p>}
         {loading && <p role="status">Checking saved slip for {monthYear}...</p>}
         {error && <p role="alert" className="salaryLoadError">{error}</p>}
-        {workspace && !editorOpen && <div className="salaryGeneratePrompt"><div><b>No salary slip for {monthYear}</b><p>{workspace.hasSavedDetails ? "Your saved employee details and earnings are ready. Enter this month's deductions after generating." : "Start with this employee's details, then edit and save them for future months."}</p></div><button className="btn green" type="button" onClick={() => fillEditor(workspace.defaults)}><Plus size={18}/> Generate salary slip</button></div>}
+        {workspace && !editorOpen && <div className="salaryGeneratePrompt"><div><b>No salary slip for {monthYear}</b><p>{workspace.hasSavedDetails ? "Your saved employee details and earnings are ready. Enter this month's deductions after generating." : "Start with this employee's details, then edit and save them for future months."}</p></div><button className="btn green" type="button" disabled={busy} onClick={() => fillEditor(workspace.defaults)}><Plus size={18}/> Generate salary slip</button></div>}
       </section>}
 
       {editorOpen && <form ref={editorRef} className="panel salaryFormPanel" onSubmit={event => { event.preventDefault(); saveSlip(); }}>
-        <fieldset disabled={saving}>
+        <fieldset disabled={busy}>
           <div className="salaryEditorHeading"><div><span>{editingId ? "EDITING SAVED SLIP" : "NEW SLIP · NOT YET SAVED"}</span><h2>{monthYear}</h2><p>{editingId ? workspace?.slip?.slipNumber : selectedEmployee?.fullName}{dirty ? " · Unsaved changes" : ""}</p></div></div>
           <div className="salaryEditorSection"><h3>Employee & company details</h3><p>These details and earnings are reused for future months when you save. All fields remain editable.</p>{renderFields(detailFields)}</div>
           <div className="salaryEditorSection"><h3>Attendance for {monthYear}</h3>{renderFields(attendanceFields, true)}</div>
@@ -186,6 +210,9 @@ export default function SalarySlip() {
       </table>
     </section></div>}
 
-    {workspace && workspace.history.length > 0 && <section className="noPrint savedSalarySection"><div className="savedSalaryHeading"><div><span>EMPLOYEE HISTORY</span><h2>Saved slips for {selectedEmployee?.fullName}</h2><p>Select a month to reopen its saved details and deductions.</p></div></div><div className="savedSalaryGrid">{workspace.history.map(item => <button type="button" disabled={saving || !item.month || !item.year} className={`savedSalaryCard${item.id === editingId ? " editing" : ""}`} key={item.id} onClick={() => { if (Number(item.month) === month && String(item.year) === year) return; changeSelection(() => { setMonth(item.month); setYear(String(item.year)); }); }}><span>{item.slipNumber}</span><b>{item.month ? `${months[item.month - 1]} ${item.year}` : item.values?.monthYear || "Month missing"}</b><strong>₹{money(item.totals?.netPay)}</strong><small>{item.month ? "Open for editing" : "Legacy slip: month could not be identified"}</small></button>)}</div></section>}
+    {workspace && workspace.history.length > 0 && <section className="noPrint savedSalarySection"><div className="savedSalaryHeading"><div><span>EMPLOYEE HISTORY</span><h2>Saved slips for {selectedEmployee?.fullName}</h2><p>Select a month to reopen its saved details and deductions.</p></div></div><div className="savedSalaryGrid">{workspace.history.map(item => <article className={`savedSalaryCard${item.id === editingId ? " editing" : ""}`} key={item.id} aria-busy={deletingId === item.id}>
+      <button type="button" disabled={busy || !item.month || !item.year} className="savedSalaryOpen" onClick={() => { if (Number(item.month) === month && String(item.year) === year) return; changeSelection(() => { setMonth(item.month); setYear(String(item.year)); }); }}><span>{item.slipNumber}</span><b>{item.month ? `${months[item.month - 1]} ${item.year}` : item.values?.monthYear || "Month missing"}</b><strong>₹{money(item.totals?.netPay)}</strong><small>{item.month ? "Open for editing" : "Legacy slip: month could not be identified"}</small></button>
+      <button type="button" className="btn red savedSalaryDelete" disabled={busy} aria-label={`Delete salary slip ${item.slipNumber}`} onClick={() => deleteSlip(item)}><Trash2 size={16}/>{deletingId === item.id ? "Deleting..." : "Delete"}</button>
+    </article>)}</div></section>}
   </div></main>;
 }

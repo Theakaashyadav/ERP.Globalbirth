@@ -59,10 +59,12 @@
 .savedSalarySection { margin-top: 24px; padding: 22px; border: 1px solid #dbeafe; border-radius: 20px; background: #f8fafc; }
 .savedSalaryHeading p { margin: 5px 0 0; color: #64748b; font-size: 12px; }
 .savedSalaryGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
-.savedSalaryCard { display: grid; gap: 8px; padding: 17px; text-align: left; border: 1px solid #e2e8f0; border-top: 4px solid #0ea5e9; border-radius: 14px; background: #fff; color: #0f172a; }
+.savedSalaryCard { display: grid; gap: 14px; min-width: 0; padding: 17px; text-align: left; border: 1px solid #e2e8f0; border-top: 4px solid #0ea5e9; border-radius: 14px; background: #fff; color: #0f172a; }
 .savedSalaryCard.editing { border-color: #10b981; box-shadow: 0 0 0 2px #d1fae5; }
-.savedSalaryCard > span, .savedSalaryCard small { color: #64748b; font-size: 11px; overflow-wrap: anywhere; }
+.savedSalaryOpen { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.savedSalaryOpen > span, .savedSalaryCard small { color: #64748b; font-size: 11px; overflow-wrap: anywhere; }
 .savedSalaryCard strong { color: #047857; font-size: 20px; }
+.savedSalaryDelete { align-self: end; justify-content: center; }
 .salarySlipPage button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 850px) {
   .salaryEmployeeList, .savedSalaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

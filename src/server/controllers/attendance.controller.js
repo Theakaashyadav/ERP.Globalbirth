@@ -73,6 +73,7 @@ const handlers = {
   ,getSalarySlips: salarySlips.getSalarySlips
   ,getSalarySlipWorkspace: salarySlips.getSalarySlipWorkspace
   ,saveSalarySlip: salarySlips.saveSalarySlip
+  ,deleteSalarySlip: salarySlips.deleteSalarySlip
 };
 
 async function handleAttendanceAction(req, res) {
@@ -87,7 +88,7 @@ async function handleAttendanceAction(req, res) {
     getLeadSheetSettings: ["admin"], updateLeadSheetSettings: ["admin"], syncLeadSheet: ["admin"],
     getDashboardCredentials: ["admin"], updateDashboardCredential: ["admin"],
     getOfficeWifiSettings: ["admin"], updateOfficeWifiSettings: ["admin"], getAttendanceWifiExemptions: ["admin"], updateAttendanceWifiExemptions: ["admin"], getAppFeedback: ["admin"], deleteAllAppFeedback: ["admin"],
-    getSalarySlips: ["hr"], getSalarySlipWorkspace: ["hr"], saveSalarySlip: ["hr"],
+    getSalarySlips: ["hr"], getSalarySlipWorkspace: ["hr"], saveSalarySlip: ["hr"], deleteSalarySlip: ["hr"],
     sendBroadcastAlert: ["admin", "hr", "marketing", "ceo"], getBroadcastAlerts: ["admin", "hr", "marketing", "ceo"], deleteBroadcastAlert: ["admin", "hr", "marketing", "ceo"], getAlertRecipients: ["admin", "hr", "marketing", "ceo"]
   };
   const allowedRoles = rolePolicies[action];
