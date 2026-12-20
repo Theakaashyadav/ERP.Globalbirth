@@ -13,7 +13,6 @@ export default function AppShell() {
   return (
     <ToastProvider>
       {disableHrControls ? <div className="hrControlsDisabled">
-        <div className="hrControlsNotice" role="status"><strong>HR actions are disabled</strong><p>Login remains available. All HR dashboard buttons and actions are currently disabled.</p></div>
         <fieldset className="hrDisabledContent" disabled inert={true} aria-disabled="true" onClickCapture={blockAction} onSubmitCapture={blockAction}>
           <Outlet />
         </fieldset>
